@@ -1,5 +1,5 @@
 show tables;
-
+USE practice;
 CREATE TABLE employees (
   id INT PRIMARY KEY,
   first_name VARCHAR(50),
@@ -21,3 +21,10 @@ select first_name,last_name,salary from employees where salary>
 (select salary from employees where job_title="SH_CLERK" limit 1);
 
 select MIN(salary) from employees where job_title="SH_CLERK";
+
+
+
+select * from employees;
+START transaction;
+INSERT INTO employees VALUES (501, 'Diana', 'Prince', 'SA_REP', 5000);
+commit;
