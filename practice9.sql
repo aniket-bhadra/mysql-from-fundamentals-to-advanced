@@ -26,5 +26,14 @@ select MIN(salary) from employees where job_title="SH_CLERK";
 
 select * from employees;
 START transaction;
-INSERT INTO employees VALUES (501, 'Diana', 'Prince', 'SA_REP', 5000);
+savepoint initial;
+INSERT INTO employees VALUES (22222, 'Diana', 'Prince', 'SA_REP', 5000);
+savepoint inserted;
 commit;
+
+update employees set salary=99999999 where id=3;
+savepoint updated;
+delete from employees where id=501;
+
+rollback to updated;
+
