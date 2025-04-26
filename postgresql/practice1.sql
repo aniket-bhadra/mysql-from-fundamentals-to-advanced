@@ -52,6 +52,14 @@ select replace(dept,'IT', 'tech') from employees;
 select length(fname)from employees;
 
 
+select * from employees where length(fname)>5;
 
+select upper(fname) from employees;
 
+select left(fname,2) from employees;
+select length(trim(fname)) from employees;
+
+select position('a' in fname) from employees;
+
+SELECT CONCAT_WS(':', concat(fname, ' ', lname), dept,salary) FROM employees;
 
