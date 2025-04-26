@@ -29,7 +29,8 @@ VALUES
 select * from customers as c inner join orders
 as o on c.cust_id=o.cust_id ;
 
-
+select * from orders;
+select * from customers;
 
 select c.cust_name,count(ord_id),sum(o.price) from customers as c inner join orders as o on c.cust_id=o.cust_id group by c.cust_name;
  
