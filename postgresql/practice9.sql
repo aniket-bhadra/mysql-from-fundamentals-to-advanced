@@ -21,3 +21,44 @@ select fname,salary, lead(salary) over(order by salary desc) from employees
 
 --so with this help we can find the difference
 select fname,salary, (salary-lead(salary) over(order by salary desc)) as salary_diff from employees
+
+
+
+
+
+
+
+
+SELECT fname, lname, salary
+FROM employees e
+WHERE (e.dept, e.salary) > (
+    SELECT dept, AVG(salary)
+    FROM employees
+    GROUP BY dept
+    HAVING e.dept = dept
+);
+
+
+
+select fname,lname,salary from employees where (dept,salary) >
+(select dept, avg(salary) from employees group by dept);
+
+
+
+SELECT fname, lname
+FROM employees e
+WHERE salary > (
+  SELECT AVG(salary)
+  FROM employees
+  WHERE dept = e.dept
+);
+
+
+with avg_sal as 
+(select dept, avg(salary) as averge_salary from employees group by dept)
+select e.fname,e.dept,e.salary,a.averge_salary 
+from employees as e
+inner join avg_sal as a
+on 
+e.dept= a.dept 
+where e.salary>a.averge_salary;
