@@ -79,6 +79,11 @@
     - [Express + Prisma](#express--prisma)
     - [MySQL vs MongoDB Atlas](#mysql-vs-mongodb-atlas-cloud-hosting-comparison)
 20. [Interview Questions](#imp-interview-qs)
+21. [Window Functions & CTEs](#window-functions--ctes)
+    - [GROUP BY vs Window Functions](#group-by-vs-window-functions)
+    - [ROW_NUMBER, RANK, DENSE_RANK](#row_number-rank-dense_rank)
+    - [LAG & LEAD](#lag--lead)
+    - [CTE (WITH clause)](#cte-with-clause)
 
 ---
 
@@ -1387,3 +1392,138 @@ For **Express + Prisma:**
 25. **Get departments where the average salary is above the overall average salary**.
 26. **Detect salary gaps** — find salaries that are **not consecutive** (e.g., missing jumps).
 27. **Find employees whose salary is higher than any other employee in a different department** (use `ALL` or `CROSS JOIN`).
+
+---
+
+## Window Functions & CTEs
+
+> 🔗 This section is the key to many **Interview Qs** above (3, 4, 5, 6, 10, 22, 23). Requires **MySQL 8.0+**.
+
+A **window function** does a calculation across a set of rows related to the current row, **without collapsing them into one row**. Every row stays in the result, and the calculated value is added as an extra column.
+
+```sql
+function_name() OVER (
+  PARTITION BY column   -- optional: split rows into groups (windows)
+  ORDER BY column       -- optional: order inside each group
+)
+```
+
+- `OVER()` → tells MySQL "this is a window function"
+- `PARTITION BY` → like `GROUP BY`, but rows are **not merged**
+- `ORDER BY` (inside `OVER`) → decides the order used for ranking/running calculations
+
+### GROUP BY vs Window Functions
+
+```sql
+-- GROUP BY → one row per dept (rows collapse)
+SELECT dept, AVG(salary) FROM employees GROUP BY dept;
+
+-- Window → every employee row stays, avg is added as a column
+SELECT name, dept, salary,
+       AVG(salary) OVER (PARTITION BY dept) AS dept_avg
+FROM employees;
+```
+
+✅ This solves the old problem: "aggregate functions don't let me show other columns like name" — no subquery or GROUP BY needed.
+
+```sql
+-- Employees earning more than their department average (Interview Q19)
+SELECT * FROM (
+  SELECT name, dept, salary,
+         AVG(salary) OVER (PARTITION BY dept) AS dept_avg
+  FROM employees
+) AS t
+WHERE salary > dept_avg;
+```
+
+⚠️ You **cannot** use a window function directly in `WHERE`, because `WHERE` runs before window functions are calculated. Wrap it in a subquery (as above) or a CTE.
+
+### ROW_NUMBER, RANK, DENSE_RANK
+
+| Salary | ROW_NUMBER | RANK  | DENSE_RANK |
+| ------ | ---------- | ----- | ---------- |
+| 90000  | 1          | 1     | 1          |
+| 80000  | 2          | 2     | 2          |
+| 80000  | 3          | 2     | 2          |
+| 70000  | 4          | **4** | **3**      |
+
+- **`ROW_NUMBER()`** → Unique number for every row (1, 2, 3, 4), ties get different numbers.
+- **`RANK()`** → Ties get the same rank, then **skips** numbers (1, 2, 2, 4).
+- **`DENSE_RANK()`** → Ties get the same rank, **no skipping** (1, 2, 2, 3).
+
+```sql
+SELECT name, dept, salary,
+       ROW_NUMBER() OVER (ORDER BY salary DESC) AS row_num,
+       RANK()       OVER (ORDER BY salary DESC) AS rnk,
+       DENSE_RANK() OVER (ORDER BY salary DESC) AS dense_rnk
+FROM employees;
+
+-- Rank within each department (Interview Q6)
+SELECT name, dept, salary,
+       RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS dept_rank
+FROM employees;
+```
+
+**Which one to use?**
+
+- Nth highest salary (ties should count as one level) → `DENSE_RANK()`
+- Delete/remove duplicates, or pick exactly one row → `ROW_NUMBER()`
+- Competition-style ranking (gaps allowed) → `RANK()`
+
+### LAG & LEAD
+
+Access a value from a **previous** (`LAG`) or **next** (`LEAD`) row without a self join.
+
+```sql
+SELECT name, salary,
+       LAG(salary)  OVER (ORDER BY salary) AS prev_salary,
+       LEAD(salary) OVER (ORDER BY salary) AS next_salary
+FROM employees;
+-- First row's prev_salary = NULL, last row's next_salary = NULL
+
+-- Salary gap from the previous salary (Interview Q26)
+SELECT salary,
+       salary - LAG(salary) OVER (ORDER BY salary) AS gap
+FROM employees;
+```
+
+### CTE (WITH clause)
+
+A **CTE (Common Table Expression)** is a **temporary named result** that exists only for the one query that follows it. It's like a subquery in `FROM`, but written first, with a name, so it's much easier to read.
+
+```sql
+WITH cte_name AS (
+  SELECT ...
+)
+SELECT * FROM cte_name;
+```
+
+**2nd highest salary employees (Interview Q5):**
+
+```sql
+WITH ranked AS (
+  SELECT *, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk
+  FROM employees
+)
+SELECT * FROM ranked WHERE rnk = 2;
+```
+
+**Top 2 earners in each department:**
+
+```sql
+WITH ranked AS (
+  SELECT *, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS rnk
+  FROM employees
+)
+SELECT * FROM ranked WHERE rnk <= 2;
+```
+
+**Subquery vs CTE:**
+
+- Subquery → written inside the query, gets messy when nested
+- CTE → defined on top with a name, readable top-to-bottom, and can be reused in the same query
+- Multiple CTEs: `WITH a AS (...), b AS (...) SELECT ...`
+
+**Where window functions fit in execution order:**
+`FROM` → `WHERE` → `GROUP BY` → `HAVING` → **window functions** → `SELECT` → `DISTINCT` → `ORDER BY` → `LIMIT`
+(That's why they can't be used in `WHERE` or `HAVING`.)
